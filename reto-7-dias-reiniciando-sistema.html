@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reto 7 Días: Reiniciando el Sistema</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#161B22;
+    --bg-panel:#1E2530;
+    --bg-panel-hover:#242C39;
+    --amber:#E8A54B;
+    --amber-dim:#8A6B3B;
+    --teal:#57B894;
+    --critical:#C7594F;
+    --text-warm:#EDE6D8;
+    --text-dim:#7C8798;
+    --border:#2C3644;
+    --mono:'JetBrains Mono', 'Courier New', monospace;
+    --sans:'Work Sans', system-ui, sans-serif;
+  }
+
+  *{ box-sizing:border-box; }
+
+  body{
+    margin:0;
+    padding:24px 16px 60px;
+    background:
+      radial-gradient(ellipse at top, rgba(232,165,75,0.06), transparent 60%),
+      var(--bg-deep);
+    color:var(--text-warm);
+    font-family:var(--sans);
+    display:flex;
+    justify-content:center;
+  }
+
+  .terminal-window{
+    width:100%;
+    max-width:760px;
+    background:var(--bg-panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.02);
+    overflow:hidden;
+    position:relative;
+  }
+
+  /* Subtle scanline texture — signature CRT-monitor texture, kept faint */
+  .terminal-window::after{
+    content:"";
+    position:absolute; inset:0;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.015) 0px,
+      rgba(255,255,255,0.015) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events:none;
+  }
+
+  .title-bar{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:12px 16px;
+    background:#12161D;
+    border-bottom:1px solid var(--border);
+  }
+  .dots{ display:flex; gap:7px; }
+  .dot{ width:11px; height:11px; border-radius:50%; display:block; }
+  .dot.red{ background:#C7594F; }
+  .dot.amber{ background:#E8A54B; }
+  .dot.green{ background:#57B894; }
+  .title-bar-label{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--text-dim);
+    margin-left:6px;
+    letter-spacing:0.02em;
+  }
+
+  .terminal-body{ padding:32px 28px 28px; }
+
+  .boot-header{ margin-bottom:28px; }
+  .prompt{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--teal);
+    margin:0 0 10px;
+  }
+  .prompt::before{ content:"➜ "; color:var(--text-dim); }
+
+  h1{
+    font-family:var(--mono);
+    font-weight:700;
+    font-size:clamp(20px, 4vw, 27px);
+    letter-spacing:0.01em;
+    color:var(--amber);
+    margin:0 0 14px;
+    line-height:1.3;
+  }
+  .cursor{
+    display:inline-block;
+    color:var(--amber);
+    animation:blink 1s steps(1) infinite;
+  }
+  @media (prefers-reduced-motion: reduce){ .cursor{ animation:none; } }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  .subtitle{
+    font-family:var(--sans);
+    font-size:15px;
+    line-height:1.6;
+    color:var(--text-warm);
+    opacity:0.85;
+    margin:0;
+    max-width:56ch;
+  }
+
+  .status-panel{
+    background:#171D26;
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:18px 20px;
+    margin-bottom:30px;
+  }
+  .status-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    font-family:var(--mono);
+    font-size:13px;
+  }
+  .status-row.small{ margin-top:10px; justify-content:flex-start; }
+  .status-label{ color:var(--text-dim); letter-spacing:0.03em; }
+  .status-value{
+    font-weight:700;
+    letter-spacing:0.04em;
+    transition:color 0.4s ease;
+  }
+  #progressCount{ color:var(--text-dim); font-size:12px; }
+
+  .progress-track{
+    margin-top:12px;
+    height:10px;
+    border-radius:6px;
+    background:#0F1319;
+    border:1px solid var(--border);
+    overflow:hidden;
+  }
+  .progress-fill{
+    height:100%;
+    width:0%;
+    border-radius:6px;
+    background:linear-gradient(90deg, var(--critical), var(--amber));
+    transition:width 0.5s ease, background 0.5s ease;
+  }
+
+  .modules{ display:flex; flex-direction:column; gap:12px; }
+
+  .module-card{
+    display:flex;
+    gap:14px;
+    align-items:flex-start;
+    background:var(--bg-panel);
+    border:1px solid var(--border);
+    border-left:3px solid var(--border);
+    border-radius:8px;
+    padding:16px 16px 16px 14px;
+    transition:border-color 0.25s ease, background 0.25s ease, transform 0.15s ease;
+  }
+  .module-card:hover{
+    background:var(--bg-panel-hover);
+    transform:translateX(2px);
+  }
+  .module-card.completed{
+    border-left-color:var(--teal);
+    background:#182420;
+  }
+  .module-card.completed .module-title,
+  .module-card.completed .module-desc{
+    color:var(--text-dim);
+  }
+  .module-card.completed .module-code{
+    color:var(--teal);
+  }
+
+  .check-toggle{
+    appearance:none;
+    -webkit-appearance:none;
+    flex:0 0 auto;
+    width:26px;
+    height:26px;
+    margin-top:2px;
+    border:2px solid var(--amber-dim);
+    border-radius:5px;
+    background:#0F1319;
+    cursor:pointer;
+    display:grid;
+    place-items:center;
+    font-family:var(--mono);
+    color:var(--teal);
+    font-size:16px;
+    transition:border-color 0.2s ease, background 0.2s ease;
+  }
+  .check-toggle:hover{ border-color:var(--amber); }
+  .check-toggle:focus-visible{
+    outline:2px solid var(--amber);
+    outline-offset:2px;
+  }
+  .check-toggle:checked{
+    border-color:var(--teal);
+    background:#122B24;
+  }
+  .check-toggle:checked::after{ content:"✓"; }
+
+  .module-code{
+    display:block;
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.06em;
+    color:var(--amber);
+    margin-bottom:4px;
+  }
+  .module-title{
+    font-family:var(--sans);
+    font-weight:600;
+    font-size:15.5px;
+    margin:0 0 5px;
+    color:var(--text-warm);
+  }
+  .module-desc{
+    font-family:var(--sans);
+    font-size:13.5px;
+    line-height:1.55;
+    color:var(--text-dim);
+    margin:0;
+  }
+
+  .terminal-footer{
+    margin-top:30px;
+    padding-top:20px;
+    border-top:1px solid var(--border);
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:14px;
+    justify-content:space-between;
+  }
+  .reset-btn{
+    font-family:var(--mono);
+    font-size:12.5px;
+    letter-spacing:0.02em;
+    background:transparent;
+    color:var(--text-dim);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:9px 14px;
+    cursor:pointer;
+    transition:border-color 0.2s ease, color 0.2s ease;
+  }
+  .reset-btn:hover{ border-color:var(--critical); color:var(--critical); }
+  .reset-btn:focus-visible{ outline:2px solid var(--amber); outline-offset:2px; }
+
+  .footer-note{
+    font-family:var(--sans);
+    font-size:12px;
+    color:var(--text-dim);
+    margin:0;
+  }
+
+  @media (max-width:480px){
+    .terminal-body{ padding:24px 18px 22px; }
+    .module-card{ padding:14px 12px; gap:11px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="terminal-window">
+  <div class="title-bar">
+    <div class="dots">
+      <span class="dot red"></span><span class="dot amber"></span><span class="dot green"></span>
+    </div>
+    <span class="title-bar-label">reiniciar_sistema.sh — bash</span>
+  </div>
+
+  <div class="terminal-body">
+    <header class="boot-header">
+      <p class="prompt">./reiniciar_sistema.sh --dias=7</p>
+      <h1>7 DÍAS: REINICIANDO EL SISTEMA<span class="cursor">_</span></h1>
+      <p class="subtitle">Durante esta semana, tu único proyecto obligatorio es completar una de estas acciones diarias orientadas a tu autocuidado. Marca la casilla al finalizar el día.</p>
+    </header>
+
+    <section class="status-panel" aria-live="polite">
+      <div class="status-row">
+        <span class="status-label">ESTADO_DEL_SISTEMA:</span>
+        <span class="status-value" id="statusValue">CRÍTICO</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="status-row small">
+        <span id="progressCount">0 / 7 módulos completados</span>
+      </div>
+    </section>
+
+    <section class="modules" id="modules"></section>
+
+    <footer class="terminal-footer">
+      <button id="resetBtn" class="reset-btn" type="button">↺ reiniciar_progreso --confirm</button>
+      <p class="footer-note">Tu progreso se guarda en este navegador y persiste al recargar la página.</p>
+    </footer>
+  </div>
+</div>
+
+<script>
+  const STORAGE_PREFIX = 'reto7dias_';
+
+  const tasks = [
+    { code: 'MOD_01', id: 'dia1', title: 'Día 1: Apagado Forzado', desc: 'Desconéctate de todas las pantallas (PC, celular, TV) 45 minutos antes de ir a dormir.' },
+    { code: 'MOD_02', id: 'dia2', title: 'Día 2: Terapia Analógica', desc: 'Pasa al menos 20 minutos de calidad jugando de manera exclusiva con tu perro y tu gato, sin revisar notificaciones del trabajo o la universidad.' },
+    { code: 'MOD_03', id: 'dia3', title: 'Día 3: Conexión Externa', desc: 'Escríbele o llama a un amigo (como Patricio) para hablar de un tema que no tenga nada que ver con código ni logística. ¡Planear un viaje futuro a Galápagos es una excelente opción!' },
+    { code: 'MOD_04', id: 'dia4', title: 'Día 4: Límite Operativo', desc: 'Identifica una tarea laboral o un despacho que puedas delegar o reprogramar hoy para darte un respiro.' },
+    { code: 'MOD_05', id: 'dia5', title: 'Día 5: Movimiento en Red', desc: 'Dedica 30 minutos a una actividad física intensa. Ve a la cancha a jugar básquetbol o sal a correr para liberar endorfinas.' },
+    { code: 'MOD_06', id: 'dia6', title: 'Día 6: Mantenimiento de Hardware', desc: 'Dedica tiempo a un hobby manual que requiera tu atención física (como limpiar o revisar los niveles de tu motocicleta) para anclar tu mente en el presente.' },
+    { code: 'MOD_07', id: 'dia7', title: 'Día 7: Modo Avión', desc: 'Dedica al menos dos horas continuas a no hacer absolutamente nada productivo, sin sentir culpa.' }
+  ];
+
+  const modulesContainer = document.getElementById('modules');
+  const progressFill = document.getElementById('progressFill');
+  const progressCount = document.getElementById('progressCount');
+  const statusValue = document.getElementById('statusValue');
+  const resetBtn = document.getElementById('resetBtn');
+
+  function readState(id){
+    try { return localStorage.getItem(STORAGE_PREFIX + id) === 'true'; }
+    catch(e){ return false; }
+  }
+  function writeState(id, value){
+    try { localStorage.setItem(STORAGE_PREFIX + id, value); }
+    catch(e){ /* almacenamiento no disponible en este entorno */ }
+  }
+
+  function statusFor(count){
+    if(count === 0) return { label:'CRÍTICO', color:'var(--critical)' };
+    if(count <= 2) return { label:'INESTABLE', color:'var(--critical)' };
+    if(count <= 4) return { label:'ESTABILIZANDO', color:'var(--amber)' };
+    if(count <= 6) return { label:'CASI ÓPTIMO', color:'var(--amber)' };
+    return { label:'SISTEMA OPTIMIZADO', color:'var(--teal)' };
+  }
+
+  function updateStatus(){
+    const completed = tasks.filter(t => readState(t.id)).length;
+    const pct = Math.round((completed / tasks.length) * 100);
+    const s = statusFor(completed);
+
+    progressFill.style.width = pct + '%';
+    progressFill.style.background = completed === tasks.length
+      ? 'var(--teal)'
+      : 'linear-gradient(90deg, var(--critical), var(--amber))';
+    statusValue.textContent = s.label;
+    statusValue.style.color = s.color;
+    progressCount.textContent = completed + ' / ' + tasks.length + ' módulos completados';
+  }
+
+  function renderModules(){
+    modulesContainer.innerHTML = '';
+    tasks.forEach(task => {
+      const isDone = readState(task.id);
+
+      const card = document.createElement('div');
+      card.className = 'module-card' + (isDone ? ' completed' : '');
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'check-toggle';
+      checkbox.id = task.id;
+      checkbox.checked = isDone;
+      checkbox.setAttribute('aria-label', 'Marcar ' + task.title + ' como completado');
+      checkbox.addEventListener('change', () => {
+        writeState(task.id, checkbox.checked);
+        card.classList.toggle('completed', checkbox.checked);
+        updateStatus();
+      });
+
+      const content = document.createElement('div');
+      content.innerHTML =
+        '<span class="module-code">' + task.code + '</span>' +
+        '<p class="module-title">' + task.title + '</p>' +
+        '<p class="module-desc">' + task.desc + '</p>';
+
+      card.appendChild(checkbox);
+      card.appendChild(content);
+      modulesContainer.appendChild(card);
+    });
+    updateStatus();
+  }
+
+  resetBtn.addEventListener('click', () => {
+    const confirmed = window.confirm('¿Reiniciar el progreso de los 7 días? Esta acción no se puede deshacer.');
+    if(!confirmed) return;
+    tasks.forEach(t => writeState(t.id, false));
+    renderModules();
+  });
+
+  renderModules();
+</script>
+
+</body>
+</html>
